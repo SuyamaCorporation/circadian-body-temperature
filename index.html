@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>概日体温リズム 記録ナビ</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-950 text-gray-100 min-h-screen">
+<header class="bg-gray-800 border-b border-gray-700 px-4 py-3">
+  <h1 class="text-xl font-bold text-sky-400">🌡️ 概日体温リズム 記録ナビ</h1>
+  <p class="text-gray-400 text-sm">1日の体温変動を記録して概日リズムを可視化</p>
+</header>
+
+<main class="max-w-4xl mx-auto px-4 py-6 space-y-6">
+  <!-- タブ -->
+  <nav class="flex gap-2 flex-wrap" role="tablist">
+    <button role="tab" id="tab-today" aria-selected="true" aria-controls="panel-today"
+      class="tab-btn bg-sky-600 text-white px-4 py-2 rounded-lg text-sm font-semibold"
+      onclick="switchTab('today')">📅 本日</button>
+    <button role="tab" id="tab-input" aria-selected="false" aria-controls="panel-input"
+      class="tab-btn bg-gray-700 text-gray-300 px-4 py-2 rounded-lg text-sm font-semibold"
+      onclick="switchTab('input')">➕ 記録</button>
+    <button role="tab" id="tab-trend" aria-selected="false" aria-controls="panel-trend"
+      class="tab-btn bg-gray-700 text-gray-300 px-4 py-2 rounded-lg text-sm font-semibold"
+      onclick="switchTab('trend')">📈 トレンド</button>
+    <button role="tab" id="tab-analyze" aria-selected="false" aria-controls="panel-analyze"
+      class="tab-btn bg-gray-700 text-gray-300 px-4 py-2 rounded-lg text-sm font-semibold"
+      onclick="switchTab('analyze')">🔬 分析</button>
+  </nav>
+
+  <!-- 本日ビュー -->
+  <section id="panel-today" role="tabpanel" aria-labelledby="tab-today">
+    <div class="bg-gray-800 rounded-xl p-5">
+      <h2 class="font-bold text-gray-300 mb-3">本日の体温記録 <span id="today-date" class="text-sky-400"></span></h2>
+      <canvas id="canvas-today" width="700" height="220" class="w-full rounded-lg bg-gray-900" aria-label="本日の体温グラフ"></canvas>
+      <div id="today-entries" class="mt-4 space-y-2"></div>
+    </div>
+  </section>
+
+  <!-- 記録入力 -->
+  <section id="panel-input" role="tabpanel" aria-labelledby="tab-input" class="hidden">
+    <div class="bg-gray-800 rounded-xl p-5 space-y-4">
+      <h2 class="font-bold text-gray-300">体温・バイタル記録</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label for="rec-datetime" class="block text-sm text-gray-400 mb-1">日時</label>
+          <input id="rec-datetime" type="datetime-local"
+            class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-sky-500">
+        </div>
+        <div>
+          <label for="rec-timing" class="block text-sm text-gray-400 mb-1">計測タイミング</label>
+          <select id="rec-timing"
+            class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-sky-500">
+            <option value="wake">起床</option>
+            <option value="morning">午前</option>
+            <option value="noon" selected>昼</option>
+            <option value="afternoon">午後</option>
+            <option value="evening">夕</option>
+            <option value="sleep">就寝</option>
+          </select>
+        </div>
+        <div>
+          <label for="rec-temp" class="block text-sm text-gray-400 mb-1">体温 (℃)</label>
+          <input id="rec-temp" type="number" min="36.0" max="38.0" step="0.1" value="36.5"
+            class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-sky-500"
+            aria-label="体温を入力（36.0〜38.0℃）">
+        </div>
+        <div>
+          <label for="rec-memo" class="block text-sm text-gray-400 mb-1">メモ（症状・活動等）</label>
+          <input id="rec-memo" type="text" placeholder="例: 運動後、頭痛あり"
+            class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-sky-500">
+        </div>
+      </div>
+
+      <details class="bg-gray-700 rounded-lg p-3">
+        <summary class="cursor-pointer text-sm text-gray-400 font-semibold">血圧・脈拍（オプション）</summary>
+        <div class="mt-3 grid grid-cols-3 gap-3">
+          <div>
+            <label for="rec-systolic" class="block text-xs text-gray-400 mb-1">収縮期 (mmHg)</label>
+            <input id="rec-systolic" type="number" min="60" max="200" placeholder="120"
+              class="w-full bg-gray-600 border border-gray-500 rounded px-2 py-1 text-white text-sm">
+          </div>
+          <div>
+            <label for="rec-diastolic" class="block text-xs text-gray-400 mb-1">拡張期 (mmHg)</label>
+            <input id="rec-diastolic" type="number" min="40" max="140" placeholder="80"
+              class="w-full bg-gray-600 border border-gray-500 rounded px-2 py-1 text-white text-sm">
+          </div>
+          <div>
+            <label for="rec-pulse" class="block text-xs text-gray-400 mb-1">脈拍 (bpm)</label>
+            <input id="rec-pulse" type="number" min="30" max="220" placeholder="70"
+              class="w-full bg-gray-600 border border-gray-500 rounded px-2 py-1 text-white text-sm">
+          </div>
+        </div>
+      </details>
+
+      <button onclick="addRecord()" aria-label="体温を記録する"
+        class="w-full bg-sky-600 hover:bg-sky-500 text-white font-bold py-3 rounded-lg transition-colors">
+        ✅ 記録する
+      </button>
+      <p id="input-feedback" class="text-center text-sm text-sky-400 hidden">記録しました！</p>
+    </div>
+
+    <div class="mt-4 bg-gray-800 rounded-xl p-5">
+      <div class="flex justify-between items-center mb-3">
+        <h2 class="font-bold text-gray-300">最近の記録</h2>
+        <div class="flex gap-2">
+          <button onclick="exportCSV()" class="text-green-400 hover:text-green-300 text-sm" aria-label="CSVエクスポート">📤 エクスポート</button>
+          <button onclick="clearAll()" class="text-red-400 hover:text-red-300 text-sm" aria-label="全削除">全削除</button>
+        </div>
+      </div>
+      <div id="recent-list" class="space-y-1 max-h-60 overflow-y-auto"></div>
+    </div>
+  </section>
+
+  <!-- トレンドグラフ -->
+  <section id="panel-trend" role="tabpanel" aria-labelledby="tab-trend" class="hidden">
+    <div class="bg-gray-800 rounded-xl p-5">
+      <div class="flex items-center gap-3 mb-4">
+        <h2 class="font-bold text-gray-300">週次/月次トレンド</h2>
+        <select id="trend-range" onchange="renderTrend()"
+          class="bg-gray-700 border border-gray-600 rounded px-2 py-1 text-sm text-white">
+          <option value="7">直近7日</option>
+          <option value="14">直近14日</option>
+          <option value="30" selected>直近30日</option>
+        </select>
+      </div>
+      <canvas id="canvas-trend" width="700" height="250" class="w-full rounded-lg bg-gray-900" aria-label="体温トレンドグラフ"></canvas>
+    </div>
+  </section>
+
+  <!-- 分析パネル -->
+  <section id="panel-analyze" role="tabpanel" aria-labelledby="tab-analyze" class="hidden">
+    <div class="bg-gray-800 rounded-xl p-5 space-y-4">
+      <h2 class="font-bold text-gray-300">概日リズムパターン分析</h2>
+      <div id="analyze-result" class="space-y-3"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+const TIMINGS = { wake:'起床', morning:'午前', noon:'昼', afternoon:'午後', evening:'夕', sleep:'就寝' };
+
+function getRecords() {
+  return JSON.parse(localStorage.getItem('cbt_records') || '[]');
+}
+function saveRecords(r) {
+  localStorage.setItem('cbt_records', JSON.stringify(r.slice(-365*8)));
+}
+
+function switchTab(name) {
+  ['today','input','trend','analyze'].forEach(t => {
+    document.getElementById('panel-' + t).classList.add('hidden');
+    const btn = document.getElementById('tab-' + t);
+    btn.classList.remove('bg-sky-600','text-white');
+    btn.classList.add('bg-gray-700','text-gray-300');
+    btn.setAttribute('aria-selected','false');
+  });
+  document.getElementById('panel-' + name).classList.remove('hidden');
+  const active = document.getElementById('tab-' + name);
+  active.classList.add('bg-sky-600','text-white');
+  active.classList.remove('bg-gray-700','text-gray-300');
+  active.setAttribute('aria-selected','true');
+  if (name === 'today') renderToday();
+  if (name === 'input') renderRecentList();
+  if (name === 'trend') renderTrend();
+  if (name === 'analyze') renderAnalyze();
+}
+
+function addRecord() {
+  const dt = document.getElementById('rec-datetime').value;
+  if (!dt) { alert('日時を入力してください'); return; }
+  const temp = parseFloat(document.getElementById('rec-temp').value);
+  if (isNaN(temp) || temp < 36.0 || temp > 38.0) { alert('体温は36.0〜38.0℃で入力してください'); return; }
+  const rec = {
+    id: Date.now(),
+    datetime: dt,
+    timing: document.getElementById('rec-timing').value,
+    temp,
+    memo: document.getElementById('rec-memo').value,
+    systolic: document.getElementById('rec-systolic').value || null,
+    diastolic: document.getElementById('rec-diastolic').value || null,
+    pulse: document.getElementById('rec-pulse').value || null,
+  };
+  const records = getRecords();
+  records.push(rec);
+  records.sort((a,b) => a.datetime.localeCompare(b.datetime));
+  saveRecords(records);
+  document.getElementById('input-feedback').classList.remove('hidden');
+  setTimeout(() => document.getElementById('input-feedback').classList.add('hidden'), 2000);
+  renderRecentList();
+}
+
+function renderRecentList() {
+  const records = getRecords().slice().reverse().slice(0, 30);
+  const c = document.getElementById('recent-list');
+  if (!records.length) { c.innerHTML = '<p class="text-gray-500 text-sm">記録なし</p>'; return; }
+  c.innerHTML = records.map(r => `
+    <div class="flex items-center justify-between bg-gray-700 rounded px-3 py-2 text-sm">
+      <span class="text-gray-300">${r.datetime.replace('T',' ')} (${TIMINGS[r.timing] || r.timing})</span>
+      <span class="${r.temp >= 37.5 ? 'text-red-400 font-bold' : r.temp >= 37.0 ? 'text-yellow-400' : 'text-sky-300'}">${r.temp.toFixed(1)}℃</span>
+      <span class="text-gray-500 text-xs truncate max-w-[8rem]">${r.memo || ''}</span>
+      <button onclick="deleteRecord(${r.id})" class="text-red-400 hover:text-red-300 ml-1" aria-label="削除">✕</button>
+    </div>`).join('');
+}
+
+function deleteRecord(id) {
+  saveRecords(getRecords().filter(r => r.id !== id));
+  renderRecentList();
+}
+
+function clearAll() {
+  if (confirm('全記録を削除しますか？')) {
+    localStorage.removeItem('cbt_records');
+    renderRecentList();
+  }
+}
+
+function exportCSV() {
+  const records = getRecords();
+  if (!records.length) { alert('記録がありません'); return; }
+  const header = '日時,タイミング,体温(℃),収縮期,拡張期,脈拍,メモ';
+  const rows = records.map(r =>
+    `${r.datetime},${TIMINGS[r.timing]||r.timing},${r.temp},${r.systolic||''},${r.diastolic||''},${r.pulse||''},"${(r.memo||'').replace(/"/g,'""')}"`
+  );
+  const text = [header, ...rows].join('\n');
+  const a = document.createElement('a');
+  a.href = 'data:text/plain;charset=utf-8,' + encodeURIComponent(text);
+  a.download = 'body-temperature.csv';
+  a.click();
+}
+
+function todayStr() {
+  return new Date().toISOString().slice(0,10);
+}
+
+function renderToday() {
+  const today = todayStr();
+  document.getElementById('today-date').textContent = today;
+  const records = getRecords().filter(r => r.datetime.startsWith(today));
+  const canvas = document.getElementById('canvas-today');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0,0,W,H);
+  // 背景
+  ctx.fillStyle = '#111827';
+  ctx.fillRect(0,0,W,H);
+
+  const PAD = {l:50, r:20, t:20, b:40};
+  const gW = W - PAD.l - PAD.r;
+  const gH = H - PAD.t - PAD.b;
+  // 時間軸: 0-24h
+  // 体温軸: 35.5-38.5
+  const tMin = 35.5, tMax = 38.5;
+  function tx(hour) { return PAD.l + (hour / 24) * gW; }
+  function ty(temp) { return PAD.t + gH - ((temp - tMin) / (tMax - tMin)) * gH; }
+
+  // グリッド
+  ctx.strokeStyle = '#374151'; ctx.lineWidth = 1;
+  for (let h = 0; h <= 24; h += 6) {
+    ctx.beginPath(); ctx.moveTo(tx(h), PAD.t); ctx.lineTo(tx(h), PAD.t + gH); ctx.stroke();
+    ctx.fillStyle = '#6b7280'; ctx.font = '11px sans-serif';
+    ctx.fillText(h + ':00', tx(h) - 12, H - 8);
+  }
+  for (let t = 36; t <= 38; t += 0.5) {
+    ctx.beginPath(); ctx.moveTo(PAD.l, ty(t)); ctx.lineTo(PAD.l + gW, ty(t)); ctx.stroke();
+    ctx.fillStyle = '#6b7280'; ctx.font = '11px sans-serif';
+    ctx.fillText(t.toFixed(1), 4, ty(t) + 4);
+  }
+
+  // 基準線 36.5℃
+  ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1; ctx.setLineDash([6,4]);
+  ctx.beginPath(); ctx.moveTo(PAD.l, ty(36.5)); ctx.lineTo(PAD.l + gW, ty(36.5)); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#38bdf8'; ctx.font = '10px sans-serif';
+  ctx.fillText('36.5℃基準', PAD.l + 2, ty(36.5) - 3);
+
+  // 赤ゾーン 37.5℃以上
+  ctx.fillStyle = 'rgba(239,68,68,0.15)';
+  ctx.fillRect(PAD.l, PAD.t, gW, ty(37.5) - PAD.t);
+
+  if (records.length === 0) {
+    ctx.fillStyle = '#4b5563'; ctx.font = '14px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('本日の記録がありません', W/2, H/2);
+    ctx.textAlign = 'left';
+    return;
+  }
+
+  // プロット
+  const pts = records.map(r => {
+    const d = new Date(r.datetime);
+    const hour = d.getHours() + d.getMinutes() / 60;
+    return { x: tx(hour), y: ty(r.temp), temp: r.temp, timing: TIMINGS[r.timing] || r.timing };
+  });
+
+  // 折れ線
+  ctx.strokeStyle = '#0ea5e9'; ctx.lineWidth = 2;
+  ctx.beginPath();
+  pts.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+  ctx.stroke();
+
+  // 点
+  pts.forEach(p => {
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
+    ctx.fillStyle = p.temp >= 37.5 ? '#ef4444' : '#0ea5e9';
+    ctx.fill();
+    ctx.fillStyle = '#e5e7eb'; ctx.font = '10px sans-serif';
+    ctx.fillText(p.temp.toFixed(1), p.x + 6, p.y - 5);
+  });
+
+  // エントリーリスト
+  const c = document.getElementById('today-entries');
+  c.innerHTML = records.map(r => `
+    <div class="flex gap-3 items-center bg-gray-700 rounded-lg px-3 py-2 text-sm">
+      <span class="text-gray-400">${r.datetime.slice(11,16)} ${TIMINGS[r.timing]||r.timing}</span>
+      <span class="${r.temp >= 37.5 ? 'text-red-400 font-bold' : 'text-sky-300'}">${r.temp.toFixed(1)}℃</span>
+      ${r.systolic ? `<span class="text-gray-400">BP:${r.systolic}/${r.diastolic} 脈:${r.pulse}</span>` : ''}
+      <span class="text-gray-500">${r.memo||''}</span>
+    </div>`).join('');
+}
+
+function renderTrend() {
+  const days = parseInt(document.getElementById('trend-range').value);
+  const records = getRecords();
+  const canvas = document.getElementById('canvas-trend');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle = '#111827'; ctx.fillRect(0,0,W,H);
+
+  // 日別集計
+  const today = new Date();
+  const dayData = [];
+  for (let i = days - 1; i >= 0; i--) {
+    const d = new Date(today);
+    d.setDate(today.getDate() - i);
+    const dateStr = d.toISOString().slice(0,10);
+    const dayRecs = records.filter(r => r.datetime.startsWith(dateStr));
+    if (dayRecs.length) {
+      const temps = dayRecs.map(r => r.temp);
+      dayData.push({ date: dateStr.slice(5), avg: temps.reduce((a,b)=>a+b,0)/temps.length, max: Math.max(...temps), min: Math.min(...temps) });
+    } else {
+      dayData.push({ date: dateStr.slice(5), avg: null, max: null, min: null });
+    }
+  }
+
+  const PAD = {l:50, r:20, t:20, b:40};
+  const gW = W - PAD.l - PAD.r;
+  const gH = H - PAD.t - PAD.b;
+  const tMin = 35.5, tMax = 38.5;
+  const barW = Math.max(4, gW / dayData.length - 2);
+  function ty(t) { return PAD.t + gH - ((t - tMin) / (tMax - tMin)) * gH; }
+  function bx(i) { return PAD.l + (i / dayData.length) * gW + barW / 2; }
+
+  // グリッド
+  ctx.strokeStyle = '#374151'; ctx.lineWidth = 1;
+  [36,36.5,37,37.5,38].forEach(t => {
+    ctx.beginPath(); ctx.moveTo(PAD.l, ty(t)); ctx.lineTo(PAD.l + gW, ty(t)); ctx.stroke();
+    ctx.fillStyle = '#6b7280'; ctx.font = '10px sans-serif';
+    ctx.fillText(t.toFixed(1), 4, ty(t) + 4);
+  });
+
+  // 赤ゾーン
+  ctx.fillStyle = 'rgba(239,68,68,0.12)';
+  ctx.fillRect(PAD.l, PAD.t, gW, ty(37.5) - PAD.t);
+
+  // 棒グラフ + 折れ線
+  const avgPts = [];
+  dayData.forEach((d, i) => {
+    const x = bx(i);
+    if (d.avg !== null) {
+      // 棒（min-max）
+      ctx.fillStyle = 'rgba(14,165,233,0.3)';
+      const y1 = ty(d.min), y2 = ty(d.max);
+      ctx.fillRect(x - barW/2, y2, barW, y1 - y2);
+      avgPts.push({ x, y: ty(d.avg) });
+    }
+    if (i % Math.ceil(days/7) === 0) {
+      ctx.fillStyle = '#6b7280'; ctx.font = '10px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(d.date, x, H - 8);
+      ctx.textAlign = 'left';
+    }
+  });
+
+  // 平均折れ線
+  if (avgPts.length > 1) {
+    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2;
+    ctx.beginPath();
+    avgPts.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+    ctx.stroke();
+  }
+  avgPts.forEach(p => {
+    ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, Math.PI*2);
+    ctx.fillStyle = '#38bdf8'; ctx.fill();
+  });
+}
+
+function renderAnalyze() {
+  const records = getRecords();
+  const c = document.getElementById('analyze-result');
+  if (records.length < 3) {
+    c.innerHTML = '<p class="text-gray-500">記録が3件以上必要です</p>';
+    return;
+  }
+  // タイミング別平均
+  const byTiming = {};
+  records.forEach(r => {
+    if (!byTiming[r.timing]) byTiming[r.timing] = [];
+    byTiming[r.timing].push(r.temp);
+  });
+  const avgByTiming = {};
+  Object.keys(byTiming).forEach(k => {
+    avgByTiming[k] = byTiming[k].reduce((a,b)=>a+b,0)/byTiming[k].length;
+  });
+  const wakeAvg = avgByTiming['wake'] || avgByTiming['morning'];
+  const eveningAvg = avgByTiming['evening'] || avgByTiming['afternoon'];
+  let comment = '';
+  if (wakeAvg && eveningAvg) {
+    if (eveningAvg > wakeAvg + 0.2) comment = '朝低め・夕高め（正常な日内変動）が確認できます。概日リズムは健全です。';
+    else if (eveningAvg < wakeAvg - 0.2) comment = '夕方に体温が低下する傾向があります。生活リズムや睡眠の見直しをご検討ください。';
+    else comment = '朝と夕の体温差が小さいパターンです。日内変動が少ない場合もありますが、継続的な記録で傾向を確認しましょう。';
+  } else comment = '起床時と夕方の両方の記録があると、より精密な分析ができます。';
+  const allTemps = records.map(r => r.temp);
+  const overallAvg = (allTemps.reduce((a,b)=>a+b,0)/allTemps.length).toFixed(2);
+  const maxTemp = Math.max(...allTemps).toFixed(1);
+  const minTemp = Math.min(...allTemps).toFixed(1);
+  const highCount = allTemps.filter(t => t >= 37.5).length;
+  c.innerHTML = `
+    <div class="bg-sky-900 border border-sky-700 rounded-lg p-4">
+      <p class="text-sky-300 font-semibold">📊 概日リズムパターン</p>
+      <p class="mt-2 text-gray-200">${comment}</p>
+    </div>
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div class="bg-gray-700 rounded-lg p-3 text-center">
+        <p class="text-xs text-gray-400">平均体温</p>
+        <p class="text-lg font-bold text-sky-300">${overallAvg}℃</p>
+      </div>
+      <div class="bg-gray-700 rounded-lg p-3 text-center">
+        <p class="text-xs text-gray-400">最高体温</p>
+        <p class="text-lg font-bold text-red-400">${maxTemp}℃</p>
+      </div>
+      <div class="bg-gray-700 rounded-lg p-3 text-center">
+        <p class="text-xs text-gray-400">最低体温</p>
+        <p class="text-lg font-bold text-blue-400">${minTemp}℃</p>
+      </div>
+      <div class="bg-gray-700 rounded-lg p-3 text-center">
+        <p class="text-xs text-gray-400">37.5℃超回数</p>
+        <p class="text-lg font-bold ${highCount > 0 ? 'text-red-400' : 'text-green-400'}">${highCount}回</p>
+      </div>
+    </div>
+    <div class="bg-gray-700 rounded-lg p-4">
+      <p class="text-sm font-semibold text-gray-300 mb-2">タイミング別平均</p>
+      <div class="space-y-1">
+        ${Object.entries(TIMINGS).map(([k, label]) => {
+          const avg = avgByTiming[k];
+          return avg ? `<div class="flex justify-between text-sm">
+            <span class="text-gray-400">${label}</span>
+            <span class="${avg >= 37.5 ? 'text-red-400' : avg >= 37.0 ? 'text-yellow-400' : 'text-sky-300'}">${avg.toFixed(2)}℃</span>
+          </div>` : '';
+        }).join('')}
+      </div>
+    </div>`;
+}
+
+(function init() {
+  const now = new Date();
+  const pad = n => String(n).padStart(2,'0');
+  document.getElementById('rec-datetime').value =
+    `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  renderToday();
+})();
+</script>
+</body>
+</html>
